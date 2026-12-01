@@ -1,22 +1,30 @@
-# Global 7.58 compatibility build (WayneXXDD)
+# QoL Bar (Wayne) — Global 7.58 compatibility build
 
-Version **2.3.3.10** is a temporary compatibility build of UnknownX7's QoLBar.
-It retains the `QoLBar` internal name, configuration classes, existing bars,
-positions, custom icons, commands and keybinds. Keep your existing plugin
-configuration when changing builds, and load only one QoLBar build at a time.
+Version **2.3.3.11** uses the independent internal name and assembly
+`WayneQoLBar`, allowing it to appear in third-party repositories alongside
+the official QoLBar entry.
 
-The macro copy-loop signature was checked against Global
-`2026.11.25.0000.0000`. Both copy and execution instructions are validated before
-their line-count operands are used. Normal 15-line macros and the original
-30-line custom macros are supported. If a future game update invalidates the
-extended-macro patches, bars and ordinary commands can still initialize;
-macros longer than 15 lines are rejected with an explicit message rather than
-silently truncated. Instruction limits are restored on unload.
+Before enabling this build, **disable the original QoL Bar**. You can keep
+the official plugin installed and disabled so its upstream updates remain
+visible. Only enable one version at a time. Commands remain `/qolbar`,
+`/qolicons` and `/qolvisible`.
 
-Builds and packages are checked in GitHub Actions. In-game behavior still
-requires verification. An upstream update must be published to Dalamud's main
-repository with a higher numeric version to appear as an available update.
-An equal or lower upstream version requires changing back manually.
+On the first load, if this build has no settings yet, it imports the existing
+`pluginConfigs/QoLBar.json` and custom icons from `pluginConfigs/QoLBar/icons`.
+The import preserves bars, positions, sizes, colors, shortcuts, keybinds and
+conditions. Only JSON assembly type metadata changes to the fork's assembly.
+The original configuration and icons are never modified, and an existing
+`WayneQoLBar.json` is never overwritten. Changes made later in the Wayne build
+are stored separately. Re-enable the official plugin to return to its original
+settings; changes made in the Wayne build are not copied back automatically.
+
+The Global 7.58 macro copy-loop fix retains the original 30-line custom macros.
+Both line-limit instructions are validated. If a future update makes them
+unavailable, ordinary bars and 15-line macros remain available, and longer
+macros are explicitly rejected rather than truncated.
+
+GitHub Actions checks the build, package, macro handling and configuration
+migration. In-game behavior still requires verification.
 
 Original project and authorship: https://github.com/UnknownX7/QoLBar
 

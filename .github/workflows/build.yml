@@ -2,11 +2,11 @@ name: Build and publish QoLBar
 on:
   workflow_dispatch:
   push:
-    branches: [master, fix/global-7-58]
+    branches: [master, fix/global-7-58, fix/repository-identity]
     paths:
       - '**/*.cs'
       - '**/*.csproj'
-      - 'QoLBar.json'
+      - 'WayneQoLBar.json'
       - 'README.md'
       - '.github/**'
 permissions:
@@ -37,7 +37,7 @@ jobs:
         run: ./.github/scripts/Build-Plugin.ps1
       - uses: actions/upload-artifact@v4
         with:
-          name: QoLBar-2.3.3.10
+          name: WayneQoLBar-2.3.3.11
           path: |
             artifacts/latest.zip
             artifacts/build-manifest.json

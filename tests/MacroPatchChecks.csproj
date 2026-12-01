@@ -6,6 +6,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../MacroLinePatchPlan.cs" Link="MacroLinePatchPlan.cs" />
+    <Compile Include="../ConfigurationMigration.cs" Link="ConfigurationMigration.cs" />
     <Compile Include="Program.cs" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
   </ItemGroup>
 </Project>

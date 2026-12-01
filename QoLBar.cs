@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Text.RegularExpressions;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -33,8 +34,20 @@ public class QoLBar : IDalamudPlugin
 
     public QoLBar(IDalamudPluginInterface pluginInterface)
     {
+        if (pluginInterface.InstalledPlugins.Any(p => p.InternalName == "QoLBar" && p.IsLoaded))
+            throw new InvalidOperationException("Disable the original QoL Bar before enabling QoL Bar (Wayne). Its settings can remain installed.");
+
         Plugin = this;
         DalamudApi.Initialize(this, pluginInterface);
+
+        Directory.CreateDirectory(pluginInterface.ConfigDirectory.FullName);
+        var configRoot = pluginInterface.ConfigFile.DirectoryName;
+        if (ConfigurationMigration.ImportIfNeeded(
+                Path.Combine(configRoot, "QoLBar.json"),
+                pluginInterface.ConfigFile.FullName,
+                Path.Combine(configRoot, "QoLBar", "icons"),
+                Path.Combine(pluginInterface.ConfigDirectory.FullName, "icons")))
+            DalamudApi.LogInfo("Imported existing QoLBar settings and custom icons. The original files were not modified.");
 
         Config = (Configuration)DalamudApi.PluginInterface.GetPluginConfig() ?? new();
         Config.Initialize();
