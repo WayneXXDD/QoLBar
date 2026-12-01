@@ -78,23 +78,15 @@ public unsafe class Game
     public static nint numCopiedMacroLinesPtr = nint.Zero;
     public static byte NumCopiedMacroLines
     {
-        get => *(byte*)numCopiedMacroLinesPtr;
-        set
-        {
-            if (numCopiedMacroLinesPtr != nint.Zero)
-                SafeMemory.WriteBytes(numCopiedMacroLinesPtr, new[] {value});
-        }
+        get => numCopiedMacroLinesPtr == nint.Zero ? (byte)Macro.numLines : *(byte*)numCopiedMacroLinesPtr;
+        set => SetMacroLineLimit(numCopiedMacroLinesPtr, value);
     }
 
     public static nint numExecutedMacroLinesPtr = nint.Zero;
     public static byte NumExecutedMacroLines
     {
-        get => *(byte*)numExecutedMacroLinesPtr;
-        set
-        {
-            if (numExecutedMacroLinesPtr != nint.Zero)
-                SafeMemory.WriteBytes(numExecutedMacroLinesPtr, new[] {value});
-        }
+        get => numExecutedMacroLinesPtr == nint.Zero ? (byte)Macro.numLines : *(byte*)numExecutedMacroLinesPtr;
+        set => SetMacroLineLimit(numExecutedMacroLinesPtr, value);
     }
 
     // Misc
@@ -117,8 +109,7 @@ public unsafe class Game
         //SignatureHelper.Initialise(typeof(Game));
         DalamudApi.GameInteropProvider.InitializeFromAttributes(new Game());
 
-        numCopiedMacroLinesPtr = DalamudApi.SigScanner.ScanText("48 8D 77 70 BF ?? 00 00 00") + 0x5;
-        numExecutedMacroLinesPtr = DalamudApi.SigScanner.ScanText("41 83 F8 ?? 0F 8D ?? ?? ?? ?? 49 6B C8 68") + 0x3;
+        InitializeMacroLinePatches();
         agentInventoryContext = (AgentInventoryContext*)uiModule->GetAgentModule()->GetAgentByInternalId(AgentId.InventoryContext);
         usables = DalamudApi.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Item>().Where(i => i.ItemAction.RowId > 0).ToDictionary(i => i.RowId, i => i.Name.ToString().ToLower())
             .Concat(DalamudApi.DataManager.GetExcelSheet<Lumina.Excel.Sheets.EventItem>().Where(i => i.Action.RowId > 0).ToDictionary(i => i.RowId, i => i.Name.ToString().ToLower()))
@@ -126,6 +117,58 @@ public unsafe class Game
         usables[aetherCompassID] = DalamudApi.DataManager.GetExcelSheet<Lumina.Excel.Sheets.EventItem>().GetRowOrDefault(aetherCompassID)?.Name.ToString().ToLower();
 
         ExecuteMacroHook.Enable();
+    }
+
+
+    private static bool ExtendedMacrosAvailable =>
+        numCopiedMacroLinesPtr != nint.Zero && numExecutedMacroLinesPtr != nint.Zero;
+
+    private static void SetMacroLineLimit(nint address, byte value)
+    {
+        if (!MacroLinePatchPlan.IsSupportedLineCount(value))
+            throw new ArgumentOutOfRangeException(nameof(value));
+
+        if (address != nint.Zero && *(byte*)address != value)
+            SafeMemory.WriteBytes(address, new[] { value });
+    }
+
+    private static void InitializeMacroLinePatches()
+    {
+        numCopiedMacroLinesPtr = numExecutedMacroLinesPtr = nint.Zero;
+        try
+        {
+            nint copyInstruction = nint.Zero;
+            foreach (var signature in MacroLinePatchPlan.CopySignatures)
+            {
+                if (!DalamudApi.SigScanner.TryScanText(signature, out var candidate)) continue;
+                if (copyInstruction != nint.Zero && copyInstruction != candidate)
+                    throw new InvalidOperationException("Ambiguous macro copy loop.");
+                copyInstruction = candidate;
+            }
+
+            if (copyInstruction == nint.Zero ||
+                !DalamudApi.SigScanner.TryScanText(MacroLinePatchPlan.ExecuteSignature, out var executeInstruction))
+                throw new InvalidOperationException("Macro line-limit signatures were not found.");
+
+            // The copy loop must be inside the macro function we are hooking.
+            var copyOffset = copyInstruction - ExecuteMacroHook.Address;
+            if (copyOffset < 0 || copyOffset >= 0x400 ||
+                !MacroLinePatchPlan.IsUnmodifiedGameCode(
+                    new ReadOnlySpan<byte>((void*)copyInstruction, 9),
+                    new ReadOnlySpan<byte>((void*)executeInstruction, 14)))
+                throw new InvalidOperationException("Macro line-limit instructions failed validation.");
+
+            // Commit both pointers together; never leave a partially usable patch.
+            numCopiedMacroLinesPtr = copyInstruction + MacroLinePatchPlan.CopyImmediateOffset;
+            numExecutedMacroLinesPtr = executeInstruction + MacroLinePatchPlan.ExecuteImmediateOffset;
+            DalamudApi.LogInfo("Validated macro line-limit patches; 30-line macros are available.");
+        }
+        catch (Exception e)
+        {
+            numCopiedMacroLinesPtr = numExecutedMacroLinesPtr = nint.Zero;
+            DalamudApi.LogWarning(
+                "Extended macros are unavailable. Bars, commands and native 15-line macros remain available.", e);
+        }
     }
 
     public static void ExecuteMacroDetour(RaptureShellModule* raptureShellModule, nint macro)
@@ -312,14 +355,21 @@ public unsafe class Game
     private static void CreateAndExecuteMacro()
     {
         var macroPtr = nint.Zero;
+        var previousExecuteLimit = NumExecutedMacroLines;
+        var submitted = false;
 
         try
         {
             var count = (byte)Math.Max(Macro.numLines, macroQueue.Count);
+            if (!MacroLinePatchPlan.CanRun(count, ExtendedMacrosAvailable))
+            {
+                QoLBar.PrintError("This game version does not support extended macros. This macro was not run; no commands were truncated.");
+                return;
+            }
             if (count > Macro.numLines && macroQueue.Any(IsChatSendCommand))
             {
                 QoLBar.PrintError("Macros using more than 15 lines do not support chat message commands!");
-                throw new InvalidOperationException();
+                return;
             }
 
             macroPtr = Marshal.AllocHGlobal(ExtendedMacro.size);
@@ -330,13 +380,24 @@ public unsafe class Game
             NumExecutedMacroLines = count;
 
             ExecuteMacroHook.Original(raptureShellModule, macroPtr);
-
-            NumCopiedMacroLines = Macro.numLines;
+            submitted = true;
         }
         catch { QoLBar.PrintError("Failed injecting macro"); }
-
-        Marshal.FreeHGlobal(macroPtr);
-        macroQueue.Clear();
+        finally
+        {
+            try
+            {
+                // Copying is synchronous. The execution limit stays extended while /wait runs.
+                NumCopiedMacroLines = Macro.numLines;
+                if (!submitted)
+                    NumExecutedMacroLines = previousExecuteLimit;
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(macroPtr);
+                macroQueue.Clear();
+            }
+        }
     }
 
     public static AtkUnitBase* GetAddonStructByName(string name, int index) => (AtkUnitBase*)DalamudApi.GameGui.GetAddonByName(name, index).Address;
@@ -402,8 +463,15 @@ public unsafe class Game
 
     public static void Dispose()
     {
-        ExecuteMacroHook?.Dispose();
-        NumCopiedMacroLines = 15;
-        NumExecutedMacroLines = 15;
+        try { NumCopiedMacroLines = Macro.numLines; }
+        catch (Exception e) { DalamudApi.LogWarning("Could not restore the macro copy limit.", e); }
+        try { NumExecutedMacroLines = Macro.numLines; }
+        catch (Exception e) { DalamudApi.LogWarning("Could not restore the macro execution limit.", e); }
+        try { ExecuteMacroHook?.Dispose(); }
+        finally
+        {
+            ExecuteMacroHook = null;
+            numCopiedMacroLinesPtr = numExecutedMacroLinesPtr = nint.Zero;
+        }
     }
 }

@@ -7,11 +7,13 @@
   "ImageUrls": [
     ""
   ],
-  "RepoUrl": "https://github.com/UnknownX7/QoLBar",
+  "RepoUrl": "https://github.com/WayneXXDD/QoLBar",
   "CategoryTags": [
     "UI",
     "utility"
   ],
   "InternalName": "QoLBar",
-  "AssemblyVersion": "9.9.9.9"
+  "AssemblyVersion": "2.3.3.10",
+  "DalamudApiLevel": 15,
+  "Changelog": "Fix Global 7.58 macro initialization. Validate macro patch instructions and retain normal bars and 15-line macros when extended macro patches cannot be resolved. Existing settings and commands are unchanged."
 }

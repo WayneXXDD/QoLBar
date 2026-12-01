@@ -1,3 +1,27 @@
+# Global 7.58 compatibility build (WayneXXDD)
+
+Version **2.3.3.10** is a temporary compatibility build of UnknownX7's QoLBar.
+It retains the `QoLBar` internal name, configuration classes, existing bars,
+positions, custom icons, commands and keybinds. Keep your existing plugin
+configuration when changing builds, and load only one QoLBar build at a time.
+
+The macro copy-loop signature was checked against Global
+`2026.11.25.0000.0000`. Both copy and execution instructions are validated before
+their line-count operands are used. Normal 15-line macros and the original
+30-line custom macros are supported. If a future game update invalidates the
+extended-macro patches, bars and ordinary commands can still initialize;
+macros longer than 15 lines are rejected with an explicit message rather than
+silently truncated. Instruction limits are restored on unload.
+
+Builds and packages are checked in GitHub Actions. In-game behavior still
+requires verification. An upstream update must be published to Dalamud's main
+repository with a higher numeric version to appear as an available update.
+An equal or lower upstream version requires changing back manually.
+
+Original project and authorship: https://github.com/UnknownX7/QoLBar
+
+---
+
 # QoL Bar
 A [XIVLauncher](https://github.com/goatcorp/FFXIVQuickLauncher) plugin for creating custom menus for commands, similar to hotbars and macros.
 

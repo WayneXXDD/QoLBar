@@ -1,0 +1,48 @@
+name: Build and publish QoLBar
+on:
+  workflow_dispatch:
+  push:
+    branches: [master, fix/global-7-58]
+    paths:
+      - '**/*.cs'
+      - '**/*.csproj'
+      - 'QoLBar.json'
+      - 'README.md'
+      - '.github/**'
+permissions:
+  contents: write
+concurrency:
+  group: qolbar-build
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Check macro compatibility and configuration preservation
+        run: |
+          dotnet run --project tests/MacroPatchChecks.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { throw 'Macro checks failed.' }
+          git diff --exit-code eb1da5f93f56cd2ff43316fdb96cc3712abec519 -- Configuration.cs Legacy.cs Structures UI Conditions ConditionManager.cs Keybind.cs IPC.cs Importing.cs
+          if ($LASTEXITCODE -ne 0) { throw 'Existing settings or UI changed.' }
+      - name: Build and verify package
+        run: ./.github/scripts/Build-Plugin.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: QoLBar-2.3.3.10
+          path: |
+            artifacts/latest.zip
+            artifacts/build-manifest.json
+            artifacts/validation-report.json
+          if-no-files-found: error
+      - name: Publish verified package
+        if: github.ref == 'refs/heads/master'
+        run: ./.github/scripts/Publish-Plugin.ps1
