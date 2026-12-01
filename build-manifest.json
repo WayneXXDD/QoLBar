@@ -1,0 +1,24 @@
+[
+  {
+    "Author": "UnknownX",
+    "Name": "QoL Bar",
+    "Punchline": "Customizable ImGui hotbars",
+    "Description": "A plugin designed to provide a simple, customizable and always available interface for chat commands\nor other plugins to alleviate the need for using macros and hotbar space to achieve similar results.\n\nThe plugin should initially appear as a small box on the bottom center of the game window.",
+    "IconUrl": "https://raw.githubusercontent.com/goatcorp/PluginDistD17/main/stable/QoLBar/images/icon.png",
+    "ImageUrls": [
+      ""
+    ],
+    "RepoUrl": "https://github.com/WayneXXDD/QoLBar",
+    "CategoryTags": [
+      "UI",
+      "utility"
+    ],
+    "InternalName": "QoLBar",
+    "AssemblyVersion": "2.3.3.10",
+    "DalamudApiLevel": 15,
+    "Changelog": "Fix Global 7.58 macro initialization. Validate macro patch instructions and retain normal bars and 15-line macros when extended macro patches cannot be resolved. Existing settings and commands are unchanged.",
+    "DownloadLinkInstall": "https://raw.githubusercontent.com/WayneXXDD/QoLBar/plugin-repo/plugins/QoLBar/latest.zip",
+    "DownloadLinkUpdate": "https://raw.githubusercontent.com/WayneXXDD/QoLBar/plugin-repo/plugins/QoLBar/latest.zip",
+    "LastUpdate": 1796124773
+  }
+]
